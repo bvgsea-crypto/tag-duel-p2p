@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {encodeSignal,decodeSignal,initialState,nextState,validState} from '../protocol.mjs';
+test('signaling code round trips with Korean nickname and pasted message',()=>{const d={type:'offer',sdp:'v=0\r\na=ice-ufrag:test\r\n'};const code=encodeSignal('offer',d,'현우');const parsed=decodeSignal('초대 코드: '+code,'offer');assert.deepEqual(parsed.description,d);assert.equal(parsed.name,'현우')});
+test('rejects damaged and wrong-direction signals',()=>{assert.throws(()=>decodeSignal('abc','offer'));assert.throws(()=>decodeSignal(encodeSignal('offer',{type:'offer',sdp:'v=0'},'A'),'answer'))});
+test('round start, guest tag, first tag wins, reset and stale events',()=>{const initial=initialState();assert.ok(validState(initial));const playing=nextState(initial,{type:'start'});assert.equal(playing.phase,'playing');const ended=nextState(playing,{type:'tag',round:1,role:'guest'});assert.equal(ended.winner,'guest');assert.equal(nextState(ended,{type:'tag',round:1,role:'host'}),ended);const reset=nextState(ended,{type:'reset'});assert.equal(reset.round,2);const playing2=nextState(reset,{type:'start'});assert.equal(nextState(playing2,{type:'tag',round:1,role:'host'}),playing2);assert.ok(validState(ended));assert.ok(!validState({...ended,winner:null}))});
