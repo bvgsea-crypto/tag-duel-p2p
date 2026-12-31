@@ -54,3 +54,20 @@ test('center relative to pose',()=>{
     assert.equal(zoneAtCenter(p,300,500),zone);
   }
 });
+import {poseHint} from '../vision.mjs';
+test('a visible ankle suffices even with uncertain toes and a small head margin',()=>{
+  const p=Array.from({length:33},()=>({x:.5,y:.35,visibility:1}));
+  p[0].y=.05;
+  p[23].y=p[24].y=.46;
+  for(let i=28;i<=32;i++)p[i].visibility=.1;
+  assert.equal(poseHint([p],true),'');
+  p[27].visibility=0;
+  assert.match(poseHint([p],true),/발이/);
+  assert.equal(poseHint([p],false),'');
+  p[25].visibility=0;
+  assert.match(poseHint([p],true),/무릎/);
+});
+test('missing and multiple poses produce distinct scan hints',()=>{
+  assert.match(poseHint([],true),/사람/);
+  assert.match(poseHint([[],[]],true),/여러 명/);
+});

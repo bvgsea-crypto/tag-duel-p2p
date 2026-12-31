@@ -80,12 +80,13 @@ function practiceRound(round){
   renderState();
 }
 $('practice').onclick=()=>{exit();practice=true;status('연습 모드',true);practiceRound(1)};
-function display({matched,zone}){
+function display({matched,zone,hint}){
+  if(stream)$('cameraStatus').textContent=state.phase==='scanning'&&hint?'v3 · '+hint:'LOCAL AI · v3';
   lock=!!zone&&state.phase==='playing';
   for(const id of ['reticle','fire'])$(id).classList.toggle('lock',lock);
   const percent=profile?.percent||0;
   $('targetStatus').textContent=state.phase==='scanning'?
-    (percent===100?'100% · 상대 스캔 대기':'전신 스캔 '+percent+'% · 한 명만'):
+    (percent===100?'100% · 상대 스캔 대기':'전신 스캔 '+percent+'%'):
     lock?labels[zone]+' · −'+damage[zone]:matched?'상대 확인 · 중앙에 맞추세요':'상대 탐색 중';
 }
 function cameraFailure(message){
@@ -93,10 +94,16 @@ function cameraFailure(message){
   else stopCamera();
   error(message);
 }
-let frameTime=-1;
+let frameTime=-1,lastFrameAt=0;
 function inspect(){
   const video=$('video');
-  if(!stream||video.currentTime===frameTime||document.hidden)return;
+  if(!stream||document.hidden)return;
+  if(video.currentTime===frameTime){
+    if(performance.now()-lastFrameAt>2500 && profile.percent<100)
+      display({hint:'영상이 멈췄어요 · 나갔다가 카메라를 다시 켜 주세요'});
+    return;
+  }
+  lastFrameAt=performance.now();
   frameTime=video.currentTime;
   if(profile.percent===100&&state.phase==='scanning')return;
   try{
@@ -127,8 +134,9 @@ $('openCamera').onclick=async()=>{
     await loadVision();
     if(generation!==cameraGeneration)return;
     $('cameraPrompt').hidden=true;
-    $('cameraStatus').textContent='LOCAL AI';
+    $('cameraStatus').textContent='LOCAL AI · v3';
     scanTimer=setInterval(inspect,140);
+    inspect();
   }catch{if(generation===cameraGeneration)cameraFailure(message)}
   finally{button.disabled=false;button.textContent='카메라 켜기'}
 };
@@ -159,4 +167,3 @@ window.addEventListener('pagehide',()=>{stopCamera();peer?.close()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;$('install').hidden=false});
 $('install').onclick=async()=>{if(installEvent){await installEvent.prompt();installEvent=null;$('install').hidden=true}};
-
